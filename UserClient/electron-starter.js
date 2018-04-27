@@ -19,8 +19,8 @@ function createWindow () {
     width: 1400 * 0.9,
     height: 900 * 0.9,
     //set the title bar style
-    // transparent: true,
-    // frame: false,
+    //transparent: true,
+    //frame: false,
     //set the background color to white
     titleBarStyle: 'hidden',
     backgroundColor: '#fff',
@@ -32,7 +32,7 @@ function createWindow () {
 
   //and load the index.html of the app.
   const startUrl = process.env.ELECTRON_START_URL || url.format({
-    pathname: path.join(__dirname, '/../build/index.html'),
+    pathname: path.join(__dirname, '/build/index.html'),
     protocol: 'file:',
     slashes: true,
   });
