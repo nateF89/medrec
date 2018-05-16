@@ -1,4 +1,9 @@
-package params
+package common
+
+import (
+	"os/exec"
+	"strings"
+)
 
 type Document struct {
 	DocumentID    int    `json:"DocumentID"`
@@ -19,4 +24,14 @@ type Patients []Patient
 
 type NoArgs struct {
 	// nothin
+}
+
+// NodeExec calls node and abstracts away figuring out where the node binary is located
+func NodeExec(args ...string) *exec.Cmd {
+	cmd := []string{"node"}
+	cmd = append(cmd, args...)
+	cmd = append(cmd, "||")
+	cmd = append(cmd, "node")
+	cmd = append(cmd, args...)
+	return exec.Command("/bin/bash", []string{"-c", strings.Join(cmd, " ")}...)
 }
