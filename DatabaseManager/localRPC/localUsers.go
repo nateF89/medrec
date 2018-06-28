@@ -1,19 +1,53 @@
 package localRPC
 
 import (
-	"../params"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/base64"
 	"io"
+	"io/ioutil"
 	"log"
 	"net/http"
 	"strings"
 
+	"../common"
+
 	"github.com/syndtr/goleveldb/leveldb/util"
 	"golang.org/x/crypto/scrypt"
 )
+
+type SetWalletPasswordArgs struct {
+	Time           string // the current time
+	Signature      string // signature of the current time
+	WalletPassword string //wallet password
+}
+
+type SetWalletPasswordReply struct {
+}
+
+func (client *MedRecLocal) SetWalletPassword(r *http.Request, args *SetWalletPasswordArgs, reply *SetWalletPasswordReply) error {
+	// recoveredAccount, _ := common.ECRecover(args.Time, args.Signature)
+	//
+	// //create a connection over json rpc to the ethereum client
+	// rpcClient, _ := common.GetEthereumRPCConn()
+	//
+	// //get the list of accounts open on the client
+	// var accounts []string
+	// err := rpcClient.Call(&accounts, "eth_accounts")
+	// if err != nil {
+	// 	log.Fatalf("Failed to get the ethereum accounts: %v", err)
+	// }
+	//
+	// if recoveredAccount == accounts[0] {
+	// } else {
+	// 	return errors.New("failed to set wallet password")
+	// }
+
+	common.WalletPassword = args.WalletPassword
+
+	return nil
+}
 
 type GetUsernamesReply struct {
 	Usernames []string
@@ -21,8 +55,8 @@ type GetUsernamesReply struct {
 }
 
 // GetUsernames queries the sql databse for the list of local users
-func (client *MedRecLocal) GetUsernames(r *http.Request, args *params.NoArgs, reply *GetUsernamesReply) error {
-	tab := instantiateLookupTable()
+func (client *MedRecLocal) GetUsernames(r *http.Request, args *common.NoArgs, reply *GetUsernamesReply) error {
+	tab := common.InstantiateLookupTable()
 	defer tab.Close()
 
 	rows := tab.NewIterator(util.BytesPrefix([]byte("username-")), nil)
@@ -47,7 +81,7 @@ type GetUserDetailsReply struct {
 
 // GetUserDetails queries the sql databse for the list of local users
 func (client *MedRecLocal) GetUserDetails(r *http.Request, args *UserDetailsArgs, reply *GetUserDetailsReply) error {
-	tab := instantiateLookupTable()
+	tab := common.InstantiateLookupTable()
 	defer tab.Close()
 
 	firstName, _ := tab.Get([]byte(args.Username+"-firstName"), nil)
@@ -73,7 +107,7 @@ type NewUserReply struct {
 
 // NewUser adds a new user to the database
 func (client *MedRecLocal) NewUser(r *http.Request, args *NewUserArgs, reply *NewUserReply) error {
-	tab := instantiateLookupTable()
+	tab := common.InstantiateLookupTable()
 	defer tab.Close()
 
 	salt := make([]byte, ScryptSaltBytes)
@@ -143,7 +177,7 @@ type GetSeedReply struct {
 
 // GetSeed ecrypts and retrives a user's private key seed
 func (client *MedRecLocal) GetSeed(r *http.Request, args *GetSeedArgs, reply *GetSeedReply) error {
-	tab := instantiateLookupTable()
+	tab := common.InstantiateLookupTable()
 	defer tab.Close()
 
 	storedPassword, _ := tab.Get([]byte(args.Username+"-password"), nil)
@@ -205,7 +239,7 @@ type DeleteUserReply struct {
 
 // DeleteUser retrieves a user's decrypts and retrives a user's private key
 func (client *MedRecLocal) DeleteUser(r *http.Request, args *DeleteUserArgs, reply *DeleteUserReply) error {
-	tab := instantiateLookupTable()
+	tab := common.InstantiateLookupTable()
 	defer tab.Close()
 
 	storedPassword, _ := tab.Get([]byte(args.Username+"-password"), nil)
@@ -236,3 +270,88 @@ func (client *MedRecLocal) DeleteUser(r *http.Request, args *DeleteUserArgs, rep
 
 	return nil
 }
+
+type SaveKeystoreArgs struct {
+	Keystore string
+	Username string
+}
+
+type SaveKeystoreReply struct {
+}
+
+func (client *MedRecLocal) SaveKeystore(r *http.Request, args *SaveKeystoreArgs, reply *SaveKeystoreReply) error {
+	tab := common.InstantiateLookupTable()
+	defer tab.Close()
+
+	path := common.GetKeystorePath(args.Username)
+	err := ioutil.WriteFile(path, []byte(args.Keystore), 0644)
+	return err
+}
+
+type GetKeystoreArgs struct {
+	Username string
+}
+
+type GetKeystoreReply struct {
+	Keystore string
+}
+
+func (client *MedRecLocal) GetKeystore(r *http.Request, args *GetKeystoreArgs, reply *GetKeystoreReply) error {
+	tab := common.InstantiateLookupTable()
+	defer tab.Close()
+
+	path := common.GetKeystorePath(args.Username)
+	data, err := ioutil.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	reply.Keystore = string(data)
+	return nil
+}
+
+// UNUSED FUNCTIONS
+// type SetNumAddressesArgs struct {
+// 	Username string
+// 	Password string
+// 	Num      int
+// }
+//
+// type SetNumAddressesReply struct {
+// 	Error string
+// }
+
+// // SetNumAddresses updates how many unique addresses have been generated
+// func (client *MedRecLocal) SetNumAddresses(r *http.Request, args *SetNumAddressesArgs, reply *SetNumAddressesReply) error {
+// 	tab := common.InstantiateLookupTable()
+// 	defer tab.Close()
+//
+// 	err := tab.Put([]byte(args.Username+"-number-addresses"), []byte(strconv.Itoa(args.Num)), nil)
+//
+// 	return err
+// }
+//
+// type GetNumAddressesArgs struct {
+// 	Username string
+// 	Num      int
+// }
+//
+// type GetNumAddressesReply struct {
+// 	Num   int
+// 	Error string
+// }
+//
+// // GetNumAddresses updates how many unique addresses have been generated
+// func (client *MedRecLocal) GetNumAddresses(r *http.Request, args *GetNumAddressesArgs, reply *GetNumAddressesReply) error {
+// 	tab := common.InstantiateLookupTable()
+// 	defer tab.Close()
+//
+// 	num, err := tab.Get([]byte(args.Username+"-number-addresses"), nil)
+// 	if err != nil {
+// 		reply.Error = err.Error()
+// 		return nil
+// 	}
+//
+// 	reply.Num, _ = strconv.Atoi(string(num))
+//
+// 	return nil
+// }
